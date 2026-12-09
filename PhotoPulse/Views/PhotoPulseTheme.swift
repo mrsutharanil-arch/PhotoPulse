@@ -29,7 +29,7 @@ enum PhotoPulseFont {
         .custom(mediumName, size: size, relativeTo: .subheadline)
     }
 
-    static func caption(_ size: CGFloat = 12, weight: Weight = .medium) -> Font {
+    static func caption(_ size: CGFloat = 12, weight: Font.Weight = .medium) -> Font {
         let name: String
         switch weight {
         case .bold: name = boldName
