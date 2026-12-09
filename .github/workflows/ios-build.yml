@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Generate XcodeProj, Test & Build IPA
+    name: Generate XcodeProj & Run Unit Tests
     runs-on: macos-15-intel
     timeout-minutes: 30
 
@@ -47,6 +47,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO | tee test.log
+
+  build-ipa:
+    name: Archive, Package & Upload IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
 
       - name: Archive Unsigned ARM64 iOS App
         run: |
