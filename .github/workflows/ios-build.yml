@@ -1,0 +1,78 @@
+name: Build & Test PhotoPulse iOS
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Generate XcodeProj, Test & Build IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Show Xcode Version & Schemes
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project PhotoPulse.xcodeproj
+
+      - name: Run Unit Tests on iOS Simulator
+        run: |
+          set -o pipefail
+          SIM_ID=$(xcrun simctl list devices available iPhone -j | python3 -c "import sys,json; devs=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d.get('isAvailable')]; print(devs[0]['udid'] if devs else '')")
+          if [ -n "$SIM_ID" ]; then
+            DEST="platform=iOS Simulator,id=$SIM_ID"
+          else
+            DEST="generic/platform=iOS Simulator"
+          fi
+          xcodebuild test \
+            -project PhotoPulse.xcodeproj \
+            -scheme PhotoPulse \
+            -destination "$DEST" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO | tee test.log
+
+      - name: Archive Unsigned ARM64 iOS App
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project PhotoPulse.xcodeproj \
+            -scheme PhotoPulse \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/PhotoPulse.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            VALIDATE_PRODUCT=NO \
+            PROVISIONING_PROFILE_SPECIFIER="" | tee build.log
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r "$RUNNER_TEMP/PhotoPulse.xcarchive/Products/Applications/PhotoPulse.app" build/Payload/
+          cd build
+          zip -r -X PhotoPulse.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoPulse-IPA
+          path: build/PhotoPulse.ipa
+          retention-days: 14
