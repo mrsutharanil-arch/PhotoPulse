@@ -417,7 +417,12 @@ actor SyncEngine {
     // MARK: - Google Photos Picker Import & Resumable Library Sync
 
     func startGooglePickerSession(for namespace: NamespaceType) async throws -> (session: PickerSessionResponse, isDemo: Bool) {
-        let session = await auth.savedSession(for: namespace) ?? (try await auth.signInDemo(namespace: namespace))
+        let session: OAuthAccountSession
+        if let savedSession = await auth.savedSession(for: namespace) {
+            session = savedSession
+        } else {
+            session = try await auth.signInDemo(namespace: namespace)
+        }
         let token = try await auth.validAccessToken(for: namespace)
         let pickerSession = try await google.createPickerSession(token: token, isDemo: session.isDemoSession)
         return (pickerSession, session.isDemoSession)
