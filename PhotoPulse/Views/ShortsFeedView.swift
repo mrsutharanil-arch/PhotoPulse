@@ -39,7 +39,6 @@ struct ShortsFeedView: View {
                     }
                     .scrollTargetBehavior(.paging)
                     .background(PhotoPulseTheme.cinemaBg)
-                    .ignoresSafeArea(edges: .bottom)
                 }
             }
             .navigationTitle("Shorts Studio")
